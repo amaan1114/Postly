@@ -8,11 +8,12 @@ const ACCESS_TOKEN_MAX_AGE = 15 * 60 * 1000;
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 const REFRESH_TOKEN_COOKIE_PATH = "/api/users/refresh";
 const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/i;
+const isProduction = config.nodeEnv === "production";
 
 const baseCookieOptions = {
   httpOnly: true,
-  secure: config.nodeEnv === "production",
-  sameSite: "lax",
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
 };
 
 const accessCookieOptions = {
