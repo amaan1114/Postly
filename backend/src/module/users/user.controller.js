@@ -66,6 +66,22 @@ export const SignInUserController = async (req, res, next) => {
   }
 };
 
+export const SignOutUserController = (req, res, next) => {
+  try {
+    clearAuthCookies(res);
+
+    return httpResponse(
+      req,
+      res,
+      200,
+      { signedOut: true },
+      "User signed out successfully",
+    );
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const GetCurrentUserController = async (req, res, next) => {
   try {
     const user = await GetCurrentUserService(req.user.userId);

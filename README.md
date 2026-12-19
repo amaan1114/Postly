@@ -1,6 +1,6 @@
 # Postly
 
-Postly is a small full-stack social posting app. Users can sign up or sign in, browse a feed, create text posts, like posts, and read or add comments. The feed shows each post's author and like/comment counts.
+Postly is a small full-stack social posting app. Users can sign up, sign in, and sign out; browse a feed; create text posts; like posts; and read or add comments. The feed shows each post's author and like/comment counts.
 
 The frontend is built with React, Vite, and Material UI. The backend is an Express API backed by MongoDB, with JWT access and refresh tokens stored in HttpOnly cookies.
 

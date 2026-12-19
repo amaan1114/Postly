@@ -19,6 +19,11 @@ export const signInUser = async ({ userEmail, userName, password }) => {
   return response.data.data
 }
 
+export const signOutUser = async () => {
+  const response = await axiosInstance.post('/users/signout')
+  return response.data.data
+}
+
 export const refreshAccessToken = async () => {
   const response = await axiosInstance.post('/users/refresh')
   return response.data.data

@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react'
 import {
   Alert,
   Avatar,
-  Badge,
   Box,
   Button,
-  Chip,
   CircularProgress,
-  Collapse,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   Divider,
   IconButton,
-  InputBase,
+  Menu,
+  MenuItem,
   Paper,
   Stack,
   TextField,
@@ -19,21 +20,18 @@ import {
 import {
   AddRounded,
   ChatBubbleOutlineRounded,
+  CloseRounded,
   ExploreOutlined,
   FavoriteRounded,
   HomeRounded,
-  MenuRounded,
-  MoreHorizRounded,
-  NotificationsNoneRounded,
-  SearchRounded,
+  LogoutRounded,
   SendRounded,
-  ShareOutlined,
-  WhatshotRounded,
 } from '@mui/icons-material'
 import {
   createPost,
   createPostComment,
   getPostComments,
+  getPostLikes,
   getPosts,
   togglePostLike,
 } from '../../lib/api/post/postApi.js'
@@ -92,16 +90,10 @@ function Brand() {
 function PostCard({
   post,
   onLike,
+  onOpenDetails,
   isLikePending,
-  comments,
-  commentsLoading,
-  commentError,
-  onLoadComments,
-  onAddComment,
 }) {
   const [imageFailed, setImageFailed] = useState(false)
-  const [commentsOpen, setCommentsOpen] = useState(false)
-  const [commentText, setCommentText] = useState('')
   const author = post.userId?.username || 'Postly user'
   const avatar = author
     .split(/[\s._-]+/)
@@ -111,20 +103,6 @@ function PostCard({
     .toUpperCase()
   const likesCount = post.likesCount ?? 0
   const commentsCount = post.commentsCount ?? 0
-
-  const handleToggleComments = () => {
-    const shouldLoad = !commentsOpen
-    setCommentsOpen((open) => !open)
-    if (shouldLoad) onLoadComments(post._id)
-  }
-
-  const handleCommentSubmit = (event) => {
-    event.preventDefault()
-    const comment = commentText.trim()
-    if (!comment) return
-    setCommentText('')
-    onAddComment(post._id, comment)
-  }
 
   return (
     <Paper elevation={0} sx={{ ...cardSx, p: { xs: 2, sm: 2.5 } }}>
@@ -155,9 +133,6 @@ function PostCard({
             </Typography>
           </Box>
         </Stack>
-        <IconButton aria-label="More post options" size="small">
-          <MoreHorizRounded />
-        </IconButton>
       </Stack>
 
       <Typography
@@ -223,12 +198,36 @@ function PostCard({
           pb: 1,
         }}
       >
-        <Typography variant="caption" color="text.secondary">
-          {likesCount.toLocaleString()} people liked this
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {commentsCount} comments
-        </Typography>
+        <Button
+          onClick={() => onOpenDetails(post._id, 'likes')}
+          disabled={post.pending}
+          aria-label={`View ${likesCount} likes`}
+          sx={{
+            minWidth: 0,
+            p: 0,
+            color: 'text.secondary',
+            fontSize: 12,
+            fontWeight: 400,
+            '&:hover': { color: 'primary.light', bgcolor: 'transparent' },
+          }}
+        >
+          {likesCount.toLocaleString()} {likesCount === 1 ? 'person liked this' : 'people liked this'}
+        </Button>
+        <Button
+          onClick={() => onOpenDetails(post._id, 'comments')}
+          disabled={post.pending}
+          aria-label={`View ${commentsCount} comments`}
+          sx={{
+            minWidth: 0,
+            p: 0,
+            color: 'text.secondary',
+            fontSize: 12,
+            fontWeight: 400,
+            '&:hover': { color: 'primary.light', bgcolor: 'transparent' },
+          }}
+        >
+          {commentsCount} {commentsCount === 1 ? 'comment' : 'comments'}
+        </Button>
       </Stack>
       <Divider sx={{ borderColor: 'rgba(157,171,199,.12)' }} />
       <Stack direction="row" sx={{ justifyContent: 'space-around', pt: 0.5 }}>
@@ -244,7 +243,7 @@ function PostCard({
           Like
         </Button>
         <Button
-          onClick={handleToggleComments}
+          onClick={() => onOpenDetails(post._id, 'comments')}
           disabled={post.pending}
           startIcon={<ChatBubbleOutlineRounded />}
           color="inherit"
@@ -252,103 +251,28 @@ function PostCard({
         >
           Comment
         </Button>
-        <Button
-          startIcon={<ShareOutlined />}
-          color="inherit"
-          sx={{
-            minWidth: 0,
-            color: 'text.secondary',
-            fontSize: 12,
-            display: { xs: 'none', sm: 'inline-flex' },
-          }}
-        >
-          Share
-        </Button>
       </Stack>
-      <Collapse in={commentsOpen} unmountOnExit>
-        <Box sx={{ mt: 1.5, pt: 1.5, borderTop: '1px solid rgba(154,165,186,.12)' }}>
-          {commentsLoading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-              <CircularProgress size={22} />
-            </Box>
-          ) : (
-            <Stack spacing={1.5} sx={{ mb: 2 }}>
-              {comments.map((comment) => {
-                const commenter = comment.userId?.username || author
-                return (
-                  <Stack key={comment._id} direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
-                    <Avatar sx={{ width: 30, height: 30, bgcolor: '#397e92', fontSize: 11 }}>
-                      {commenter.slice(0, 2).toUpperCase()}
-                    </Avatar>
-                    <Box
-                      sx={{
-                        flex: 1,
-                        px: 1.5,
-                        py: 1,
-                        borderRadius: '12px',
-                        bgcolor: 'rgba(255,255,255,.04)',
-                      }}
-                    >
-                      <Typography variant="caption" fontWeight={750}>
-                        {commenter}
-                        {comment.pending ? ' · Posting…' : ''}
-                      </Typography>
-                      <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap' }}>
-                        {comment.comment}
-                      </Typography>
-                    </Box>
-                  </Stack>
-                )
-              })}
-              {comments.length === 0 && (
-                <Typography variant="body2" color="text.secondary">
-                  No comments yet. Start the conversation.
-                </Typography>
-              )}
-            </Stack>
-          )}
-
-          {commentError && (
-            <Alert severity="error" sx={{ mb: 1.5 }}>
-              {commentError}
-            </Alert>
-          )}
-
-          <Box component="form" onSubmit={handleCommentSubmit} sx={{ display: 'flex', gap: 1 }}>
-            <TextField
-              fullWidth
-              size="small"
-              value={commentText}
-              onChange={(event) => setCommentText(event.target.value)}
-              placeholder="Write a comment..."
-              inputProps={{ maxLength: 500, 'aria-label': 'Write a comment' }}
-            />
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={!commentText.trim() || commentsLoading}
-              sx={{ minWidth: 74 }}
-            >
-              Send
-            </Button>
-          </Box>
-        </Box>
-      </Collapse>
     </Paper>
   )
 }
 
-function FeedScreen({ user }) {
+function FeedScreen({ user, onSignOut }) {
   const username = user.username
   const [posts, setPosts] = useState([])
   const [page, setPage] = useState('feed')
-  const [activeFilter, setActiveFilter] = useState('For you')
   const [postsLoading, setPostsLoading] = useState(true)
   const [feedError, setFeedError] = useState('')
   const [pendingLikes, setPendingLikes] = useState(() => new Set())
   const [commentsByPost, setCommentsByPost] = useState({})
   const [loadingComments, setLoadingComments] = useState({})
   const [commentErrors, setCommentErrors] = useState({})
+  const [likesByPost, setLikesByPost] = useState({})
+  const [loadingLikes, setLoadingLikes] = useState({})
+  const [likesErrors, setLikesErrors] = useState({})
+  const [detailsDialog, setDetailsDialog] = useState(null)
+  const [dialogComment, setDialogComment] = useState('')
+  const [profileMenuAnchor, setProfileMenuAnchor] = useState(null)
+  const [signingOut, setSigningOut] = useState(false)
   const firstName = username.split(' ')[0]
   const userInitials = username
     .split(' ')
@@ -494,6 +418,37 @@ function FeedScreen({ user }) {
     }
   }
 
+  const handleLoadLikes = async (postId) => {
+    if (loadingLikes[postId]) return
+
+    setLoadingLikes((current) => ({ ...current, [postId]: true }))
+    setLikesErrors((current) => ({ ...current, [postId]: '' }))
+    try {
+      const usersWhoLiked = await getPostLikes(postId)
+      setLikesByPost((current) => ({
+        ...current,
+        [postId]: usersWhoLiked ?? [],
+      }))
+    } catch (error) {
+      setLikesErrors((current) => ({
+        ...current,
+        [postId]: errorMessage(error, 'Could not load likes. Please try again.'),
+      }))
+    } finally {
+      setLoadingLikes((current) => ({ ...current, [postId]: false }))
+    }
+  }
+
+  const handleOpenDetails = (postId, type) => {
+    setDetailsDialog({ postId, type })
+    if (type === 'comments') {
+      setDialogComment('')
+      void handleLoadComments(postId)
+    } else {
+      void handleLoadLikes(postId)
+    }
+  }
+
   const handleAddComment = async (postId, comment) => {
     const temporaryId = `pending-${Date.now()}`
     const optimisticComment = {
@@ -550,6 +505,27 @@ function FeedScreen({ user }) {
     }
   }
 
+  const handleDialogCommentSubmit = (event) => {
+    event.preventDefault()
+    const comment = dialogComment.trim()
+    if (!comment || detailsDialog?.type !== 'comments') return
+
+    setDialogComment('')
+    void handleAddComment(detailsDialog.postId, comment)
+  }
+
+  const handleSignOut = async () => {
+    setSigningOut(true)
+    try {
+      await onSignOut()
+      setProfileMenuAnchor(null)
+    } catch (error) {
+      setFeedError(errorMessage(error, 'Could not sign out. Please try again.'))
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
   const openComposer = () => setPage('create')
 
   return (
@@ -585,47 +561,7 @@ function FeedScreen({ user }) {
           }}
         >
           <Brand />
-          <Paper
-            elevation={0}
-            sx={{
-              display: { xs: 'none', sm: 'flex' },
-              width: 'min(400px, 34vw)',
-              height: 44,
-              alignItems: 'center',
-              gap: 1.25,
-              px: 1.5,
-              border: '1px solid rgba(154,165,186,.13)',
-              borderRadius: '13px',
-              bgcolor: '#111a2c',
-            }}
-          >
-            <SearchRounded sx={{ color: 'text.secondary' }} />
-            <InputBase
-              placeholder="Search Postly"
-              inputProps={{ 'aria-label': 'Search Postly' }}
-              sx={{ flex: 1, fontSize: 14 }}
-            />
-            <Chip
-              label="⌘ K"
-              size="small"
-              sx={{
-                height: 23,
-                border: '1px solid rgba(154,165,186,.17)',
-                color: 'text.secondary',
-                bgcolor: 'rgba(255,255,255,.04)',
-                fontSize: 10,
-              }}
-            />
-          </Paper>
           <Stack direction="row" spacing={{ xs: 0.25, sm: 1 }} sx={{ alignItems: 'center' }}>
-            <IconButton
-              aria-label="Notifications"
-              sx={{ display: { xs: 'none', sm: 'inline-flex' }, color: '#aab4c7' }}
-            >
-              <Badge variant="dot" color="primary">
-                <NotificationsNoneRounded />
-              </Badge>
-            </IconButton>
             <Button
               variant="contained"
               startIcon={<AddRounded />}
@@ -634,21 +570,36 @@ function FeedScreen({ user }) {
             >
               Create post
             </Button>
-            <Avatar
-              aria-label={`Signed in as ${username}`}
-              sx={{ width: 34, height: 34, bgcolor: '#2583ff', fontSize: 13 }}
-            >
-              {userInitials}
-            </Avatar>
             <IconButton
-              aria-label="Menu"
-              sx={{ display: { xs: 'inline-flex', sm: 'none' } }}
+              aria-label={`Profile menu for ${username}`}
+              aria-haspopup="menu"
+              aria-expanded={Boolean(profileMenuAnchor)}
+              onClick={(event) =>
+                setProfileMenuAnchor((current) =>
+                  current ? null : event.currentTarget,
+                )
+              }
+              sx={{ p: 0 }}
             >
-              <MenuRounded />
+              <Avatar sx={{ width: 34, height: 34, bgcolor: '#2583ff', fontSize: 13 }}>
+                {userInitials}
+              </Avatar>
             </IconButton>
           </Stack>
         </Box>
       </Box>
+      <Menu
+        anchorEl={profileMenuAnchor}
+        open={Boolean(profileMenuAnchor)}
+        onClose={() => setProfileMenuAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <MenuItem onClick={handleSignOut} disabled={signingOut}>
+          <LogoutRounded fontSize="small" sx={{ mr: 1.25 }} />
+          {signingOut ? 'Signing out…' : 'Sign out'}
+        </MenuItem>
+      </Menu>
 
       <Box
         sx={{
@@ -787,35 +738,6 @@ function FeedScreen({ user }) {
                 </IconButton>
               </Paper>
 
-              <Stack
-                direction="row"
-                spacing={1}
-                sx={{ overflowX: 'auto', mb: 2.25, pb: 0.5 }}
-              >
-                {['For you', 'Following', 'Trending'].map((filter, index) => {
-                  const selected = activeFilter === filter
-                  return (
-                    <Button
-                      key={filter}
-                      onClick={() => setActiveFilter(filter)}
-                      startIcon={index === 2 ? <WhatshotRounded /> : undefined}
-                      sx={{
-                        flex: '0 0 auto',
-                        minHeight: 36,
-                        px: 1.9,
-                        border: `1px solid ${selected ? 'rgba(37,131,255,.6)' : 'rgba(154,165,186,.13)'}`,
-                        borderRadius: '999px',
-                        color: selected ? '#75b2ff' : '#9aa5ba',
-                        bgcolor: selected ? 'rgba(37,131,255,.12)' : 'transparent',
-                        fontSize: 12,
-                      }}
-                    >
-                      {filter}
-                    </Button>
-                  )
-                })}
-              </Stack>
-
               {postsLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
                   <CircularProgress />
@@ -840,12 +762,8 @@ function FeedScreen({ user }) {
                       key={post._id}
                       post={post}
                       onLike={handleLike}
+                      onOpenDetails={handleOpenDetails}
                       isLikePending={pendingLikes.has(post._id)}
-                      comments={commentsByPost[post._id] ?? []}
-                      commentsLoading={Boolean(loadingComments[post._id])}
-                      commentError={commentErrors[post._id]}
-                      onLoadComments={handleLoadComments}
-                      onAddComment={handleAddComment}
                     />
                   ))}
                 </Stack>
@@ -946,6 +864,145 @@ function FeedScreen({ user }) {
           </Typography>
         </Stack>
       </Paper>
+
+      <Dialog
+        open={Boolean(detailsDialog)}
+        onClose={() => setDetailsDialog(null)}
+        fullWidth
+        maxWidth="sm"
+        aria-labelledby="post-details-title"
+        PaperProps={{
+          sx: {
+            border: '1px solid rgba(154,165,186,.16)',
+            borderRadius: '18px',
+            bgcolor: '#111a2c',
+          },
+        }}
+      >
+        <DialogTitle
+          id="post-details-title"
+          sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          {detailsDialog?.type === 'likes' ? 'People who liked this post' : 'Comments'}
+          <IconButton
+            aria-label="Close dialog"
+            onClick={() => setDetailsDialog(null)}
+            size="small"
+          >
+            <CloseRounded />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent dividers sx={{ borderColor: 'rgba(154,165,186,.12)' }}>
+          {detailsDialog?.type === 'likes' ? (
+            loadingLikes[detailsDialog.postId] ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                <CircularProgress size={26} />
+              </Box>
+            ) : likesErrors[detailsDialog.postId] ? (
+              <Alert severity="error">{likesErrors[detailsDialog.postId]}</Alert>
+            ) : (likesByPost[detailsDialog.postId] ?? []).length === 0 ? (
+              <Typography color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
+                No one has liked this post yet.
+              </Typography>
+            ) : (
+              <Stack spacing={1.5}>
+                {(likesByPost[detailsDialog.postId] ?? []).map((likedUser) => {
+                  const likedUsername = likedUser.username || 'Postly user'
+                  return (
+                    <Stack
+                      key={likedUser._id || likedUsername}
+                      direction="row"
+                      spacing={1.25}
+                      sx={{ alignItems: 'center' }}
+                    >
+                      <Avatar sx={{ width: 38, height: 38, bgcolor: '#5579bc' }}>
+                        {likedUsername.slice(0, 2).toUpperCase()}
+                      </Avatar>
+                      <Typography fontWeight={650}>{likedUsername}</Typography>
+                    </Stack>
+                  )
+                })}
+              </Stack>
+            )
+          ) : (
+            <>
+              {loadingComments[detailsDialog?.postId] ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+                  <CircularProgress size={26} />
+                </Box>
+              ) : commentErrors[detailsDialog?.postId] ? (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                  {commentErrors[detailsDialog.postId]}
+                </Alert>
+              ) : (commentsByPost[detailsDialog?.postId] ?? []).length === 0 ? (
+                <Typography color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
+                  No comments yet. Start the conversation.
+                </Typography>
+              ) : (
+                <Stack spacing={1.5} sx={{ mb: 2 }}>
+                  {(commentsByPost[detailsDialog?.postId] ?? []).map((comment) => {
+                    const commenter = comment.userId?.username || username
+                    return (
+                      <Stack
+                        key={comment._id}
+                        direction="row"
+                        spacing={1.25}
+                        sx={{ alignItems: 'flex-start' }}
+                      >
+                        <Avatar sx={{ width: 34, height: 34, bgcolor: '#397e92', fontSize: 12 }}>
+                          {commenter.slice(0, 2).toUpperCase()}
+                        </Avatar>
+                        <Box
+                          sx={{
+                            flex: 1,
+                            px: 1.5,
+                            py: 1,
+                            borderRadius: '12px',
+                            bgcolor: 'rgba(255,255,255,.04)',
+                          }}
+                        >
+                          <Typography variant="caption" fontWeight={750}>
+                            {commenter}
+                            {comment.pending ? ' · Posting…' : ''}
+                          </Typography>
+                          <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap' }}>
+                            {comment.comment}
+                          </Typography>
+                        </Box>
+                      </Stack>
+                    )
+                  })}
+                </Stack>
+              )}
+              <Box
+                component="form"
+                onSubmit={handleDialogCommentSubmit}
+                sx={{ display: 'flex', gap: 1, mt: 1 }}
+              >
+                <TextField
+                  fullWidth
+                  size="small"
+                  value={dialogComment}
+                  onChange={(event) => setDialogComment(event.target.value)}
+                  placeholder="Write a comment..."
+                  inputProps={{ maxLength: 500, 'aria-label': 'Write a comment' }}
+                />
+                <Button
+                  type="submit"
+                  variant="contained"
+                  disabled={
+                    !dialogComment.trim() ||
+                    loadingComments[detailsDialog?.postId]
+                  }
+                  sx={{ minWidth: 74 }}
+                >
+                  Send
+                </Button>
+              </Box>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </Box>
   )
 }

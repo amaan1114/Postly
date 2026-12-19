@@ -8,7 +8,7 @@ import {
 } from '@mui/material'
 import AuthScreen from './components/authscreen/AuthScreen.jsx'
 import FeedScreen from './components/feed/FeedScreen.jsx'
-import { getCurrentUser } from './lib/api/user/userApi.js'
+import { getCurrentUser, signOutUser } from './lib/api/user/userApi.js'
 
 const theme = createTheme({
   palette: {
@@ -82,6 +82,12 @@ function App() {
     setAuthError('')
   }
 
+  const handleSignOut = async () => {
+    await signOutUser()
+    setUser(null)
+    setAuthError('')
+  }
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -97,7 +103,7 @@ function App() {
           <CircularProgress aria-label="Checking your session" />
         </Box>
       ) : user ? (
-        <FeedScreen user={user} />
+        <FeedScreen user={user} onSignOut={handleSignOut} />
       ) : (
         <AuthScreen onSuccess={handleAuthSuccess} initialError={authError} />
       )}
