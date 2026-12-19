@@ -4,8 +4,7 @@ export const config = {
   port: process.env.PORT || 3000,
   uri: process.env.MONGO_URI,
   clientOrigins: (
-    process.env.CLIENT_ORIGINS ||
-    "http://localhost:5173,http://127.0.0.1:5173"
+    process.env.CLIENT_ORIGINS
   )
     .split(",")
     .map((origin) => origin.trim()),
