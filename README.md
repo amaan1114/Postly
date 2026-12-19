@@ -25,11 +25,13 @@ Edit `backend/.env` if needed:
 - Set `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` to different random values, each at least 32 characters long. For example, run `openssl rand -hex 32` twice and use one output for each secret.
 - `PORT` defaults to `3000`. `CLIENT_ORIGINS` defaults to the local Vite URLs.
 
-Start the API from the `backend` directory:
+Start the API in development mode from the `backend` directory:
 
 ```bash
-node src/index.js
+npm run dev
 ```
+
+Use `npm start` to start the API without the development file watcher.
 
 ### 2. Configure and run the frontend
 
